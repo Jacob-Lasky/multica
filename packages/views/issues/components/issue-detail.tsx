@@ -4182,6 +4182,8 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
             }}
           >
             {descriptionAnnotations.popup}
+            {/* Above the whole description, so a sentence in progress never covers the text it joins. */}
+            <VoiceHud voice={descVoice} />
             <div ref={descContentRef} data-comment-content={descriptionSourceId}>
               {guest ? (
                 <ReadonlyContent content={issue.description ?? ""} attachments={descEditorAttachments} />
@@ -4259,7 +4261,6 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
 
             <VoiceErrorRow voice={descVoice} className="mt-3" />
             <div ref={descVoice.rootRef} className="relative flex min-h-6 items-center gap-1 mt-3">
-              <VoiceHud voice={descVoice} />
               {descVoice.showStrip ? (
                 <VoiceStrip voice={descVoice} />
               ) : (
