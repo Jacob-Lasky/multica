@@ -59,6 +59,9 @@ interface ConfigState {
   // store requests.
   themeStoreEnabled: boolean;
   setConfigStatus: (status: AppConfigLoadStatus) => void;
+  // Whether the server transcribes voice input. Absent on older servers and
+  // off unless the operator configured a speech provider: no mic on the web.
+  voiceTranscriptionEnabled: boolean;
   setCdnConfig: (config: { cdnDomain: string; cdnSigned?: boolean }) => void;
   setAttachmentPublicUrl: (url?: string) => void;
   setAuthConfig: (config: {
@@ -82,6 +85,7 @@ interface ConfigState {
   setIssueCreatePropertiesSupported: (supported?: boolean) => void;
   setCommentDeleteKeepRepliesSupported: (supported?: boolean) => void;
   setThemeStoreEnabled: (enabled?: boolean) => void;
+  setVoiceTranscriptionEnabled: (enabled?: boolean) => void;
 }
 
 export const configStore = createStore<ConfigState>((set) => ({
@@ -107,6 +111,7 @@ export const configStore = createStore<ConfigState>((set) => ({
   commentDeleteKeepRepliesSupported: false,
   themeStoreEnabled: false,
   setConfigStatus: (configStatus) => set({ configStatus }),
+  voiceTranscriptionEnabled: false,
   setCdnConfig: ({ cdnDomain, cdnSigned = false }) => set({ cdnDomain, cdnSigned }),
   setAttachmentPublicUrl: (url = "") => set({ attachmentPublicUrl: url }),
   setAuthConfig: ({
@@ -147,6 +152,8 @@ export const configStore = createStore<ConfigState>((set) => ({
   setCommentDeleteKeepRepliesSupported: (supported = false) =>
     set({ commentDeleteKeepRepliesSupported: supported === true }),
   setThemeStoreEnabled: (enabled = false) => set({ themeStoreEnabled: enabled === true }),
+  setVoiceTranscriptionEnabled: (enabled = false) =>
+    set({ voiceTranscriptionEnabled: enabled === true }),
 }));
 
 export function useConfigStore(): ConfigState;
