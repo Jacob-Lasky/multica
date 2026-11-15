@@ -239,6 +239,8 @@ collab インスタンスは必ず 1 つだけ動かしてください（開い�
 | セルフホスト Git | `MULTICA_VCS_SECRET_KEY` | base64 エンコードされた 32 バイトの暗号化キー（`openssl rand -base64 32`）。未設定の場合、この機能全体が利用できません |
 | キーローテーション | `MULTICA_<NAME>_SECRET_KEY_PREVIOUS` | `MULTICA_<NAME>_SECRET_KEY`（`LARK`、`SLACK`、`DINGTALK`、`WECOM`、`WEIXIN`、`TELEGRAM`、`VCS`）を無停止でローテーションするための旧 32 バイト base64 キー（任意）。サーバーは現在のキーで暗号化し、新旧どちらのキーの暗号文も復号できます |
 | テーマストア | `MULTICA_THEME_REGISTRY_URL` | 公式レジストリの fork など、別のレジストリの `index.json`。[テーマと外観](/themes#セルフホスト)を参照 |
+| 音声入力 | `DEEPGRAM_API_KEY` | Web アプリの音声入力を有効にします（Desktop はデバイス上で文字起こしします）。ブラウザは、サーバーが音声入力ごとに発行する 30 秒のトークンで音声を Deepgram にストリーミングし、キーはサーバーの外に出ません。トークンはストリームを開くときだけ使われ、開いたストリームは停止するまで続きます。未設定の場合、Web アプリにマイクは表示されません |
+| 音声入力 | `DEEPGRAM_STT_MODEL` | Web 音声入力のストリーミングモデル。既定は `flux-general-en` で、話し手が文を言い終えるたびにその文を入力します |
 
 既存の接続を壊さずに連携キーをローテーションするには、新しいキーを `MULTICA_<NAME>_SECRET_KEY`、古いキーを `MULTICA_<NAME>_SECRET_KEY_PREVIOUS` に設定してデプロイし、`server/cmd/rekey_secrets` で既存データを再暗号化（手順は `server/cmd/rekey_secrets/README.md`）した後、検証実行が終了コード 0 になってから `*_PREVIOUS` を削除してください。
 
