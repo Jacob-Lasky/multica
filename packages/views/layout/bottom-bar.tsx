@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import { AppLink, useNavigation } from "../navigation";
 import { useAppShell } from "./app-shell-context";
 import { useTeamAgentStatus } from "./panels/team-status";
+import { VoiceAgentButton } from "../voice-agent/voice-agent-button";
 
 /**
  * Work that cannot start because its runtime is offline. Links to Team,
@@ -70,7 +71,7 @@ function TeamStatus({ wsId }: { wsId: string }) {
 
 /**
  * The bar under the content card: workspace status (the plan trial, then
- * stuck work) on the left, quick chat on the right. It sits on the app shell, in the strip the card's bottom margin
+ * stuck work) on the left, the voice agent and quick chat on the right. It sits on the app shell, in the strip the card's bottom margin
  * used to take. Below `md` there is no bar and quick chat is the floating
  * launcher.
  */
@@ -85,7 +86,9 @@ export function AppBottomBar() {
   // of which a guest (MUL-9420) has access to.
   const guest = useIsGuest(wsId);
 
-  if (!wsId || isMobile) return null;
+  if (!wsId) return null;
+  // Below `md` there is no bar; the voice agent floats above quick chat.
+  if (isMobile) return <VoiceAgentButton variant="floating" />;
   // Same gates as the floating window: the Settings preference, and the Chat
   // tab, which already shows the conversation full-page.
   const showChat = floatingChatEnabled && !isFloatingChatRouteSuppressed(pathname, chatPath);
@@ -103,6 +106,8 @@ export function AppBottomBar() {
         {!guest && <TrialStatus wsId={wsId} />}
         {!guest && <TeamStatus wsId={wsId} />}
       </div>
+      {/* Not wrapped: ChatBar sizes its chips from the footer's width. */}
+      {!guest && <VoiceAgentButton variant="bar" />}
       {!guest && showChat && <ChatBar />}
     </footer>
   );
