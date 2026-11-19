@@ -290,7 +290,7 @@ UPDATE issue AS i SET
     project_id = changed.next_project_id,
     stage = changed.next_stage,
     duplicate_of_issue_id = changed.next_duplicate_of_issue_id,
-    revision = i.revision + changed.did_change::integer,
+    revision = i.revision + (changed.did_change OR COALESCE(sqlc.narg('confirm_status_redirect')::boolean, false))::integer,
     description_revision = i.description_revision
         + (changed.next_description IS DISTINCT FROM changed.description)::integer,
     last_activity_at = CASE WHEN changed.did_activity
