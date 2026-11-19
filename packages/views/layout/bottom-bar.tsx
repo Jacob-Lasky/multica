@@ -19,8 +19,8 @@ import { VoiceAgentButton } from "../voice-agent/voice-agent-button";
 
 /**
  * Work that cannot start because its runtime is offline. Links to Team,
- * which names the agents. Keeps the left slot occupied when there is no alert
- * so quick chat stays on the right.
+ * which names the agents. Keeps its slot occupied when there is no alert so
+ * quick chat stays on the right.
  */
 function TeamStatus({ wsId }: { wsId: string }) {
   const { t } = useT("layout");
@@ -70,16 +70,18 @@ function TeamStatus({ wsId }: { wsId: string }) {
 }
 
 /**
- * The bar under the content card: workspace status (the plan trial, then
- * stuck work) on the left, the voice agent and quick chat on the right. It sits on the app shell, in the strip the card's bottom margin
- * used to take. Below `md` there is no bar and quick chat is the floating
- * launcher.
+ * The bar under the content card: the voice agent and workspace status (the
+ * plan trial, then stuck work) on the left, quick chat on the right. It sits on
+ * the app shell, in the strip the card's bottom margin used to take. Below `md`
+ * there is no bar: quick chat is the floating launcher in the bottom-right
+ * corner and the voice agent floats in the bottom-left one.
  */
 export function AppBottomBar() {
   const { t } = useT("layout");
   const wsId = useCurrentWorkspace()?.id;
   const isMobile = useIsMobile();
   const floatingChatEnabled = useChatStore((s) => s.floatingChatEnabled);
+  const chatOpen = useChatStore((s) => s.isOpen);
   const { pathname } = useNavigation();
   const chatPath = useWorkspacePaths().chat();
   // Chat and team status are about agents, and the trial about billing, none
@@ -87,11 +89,19 @@ export function AppBottomBar() {
   const guest = useIsGuest(wsId);
 
   if (!wsId) return null;
-  // Below `md` there is no bar; the voice agent floats above quick chat.
-  if (isMobile) return <VoiceAgentButton variant="floating" />;
+  const onChatTab = isFloatingChatRouteSuppressed(pathname, chatPath);
+  if (isMobile) {
+    // Below `md` there is no bar; the voice agent floats in the bottom-left
+    // corner. The open chat window and the Chat tab both span the phone's
+    // width with their composer along the bottom edge, so the button (and its
+    // caption) would cover the composer's left end: hide it there. Hiding does
+    // not stop a conversation; the button is back when chat closes.
+    const chatCoversCorner = onChatTab || (floatingChatEnabled && chatOpen);
+    return chatCoversCorner ? null : <VoiceAgentButton variant="floating" />;
+  }
   // Same gates as the floating window: the Settings preference, and the Chat
   // tab, which already shows the conversation full-page.
-  const showChat = floatingChatEnabled && !isFloatingChatRouteSuppressed(pathname, chatPath);
+  const showChat = floatingChatEnabled && !onChatTab;
 
   return (
     <footer
@@ -102,12 +112,12 @@ export function AppBottomBar() {
       // column as the page header's trailing action.
       className="hidden h-8 shrink-0 items-center justify-between gap-4 pr-[18px] pl-3 md:flex"
     >
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-2">
+        {!guest && <VoiceAgentButton variant="bar" />}
         {!guest && <TrialStatus wsId={wsId} />}
         {!guest && <TeamStatus wsId={wsId} />}
       </div>
       {/* Not wrapped: ChatBar sizes its chips from the footer's width. */}
-      {!guest && <VoiceAgentButton variant="bar" />}
       {!guest && showChat && <ChatBar />}
     </footer>
   );
