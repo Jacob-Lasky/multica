@@ -15,6 +15,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/dbreader"
 	"github.com/multica-ai/multica/server/internal/fieldlimit"
 	"github.com/multica-ai/multica/server/internal/service"
+	"github.com/multica-ai/multica/server/internal/logger"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -492,7 +493,7 @@ func (h *Handler) ClaimTaskSupplement(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeJSON(w, http.StatusOK, map[string]any{})
 		} else if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to claim chat guidance")
+			writeTaskSupplementError(w, r, err, "failed to claim chat guidance")
 		} else {
 			// Keep the daemon wire contract: this opaque id names a chat message.
 			writeJSON(w, http.StatusOK, map[string]any{"comment_id": uuidToString(row.MessageID), "author_type": "member", "author_name": row.AuthorName, "content": row.Content})
@@ -515,7 +516,7 @@ func (h *Handler) ClaimTaskSupplement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to claim additional message")
+		writeTaskSupplementError(w, r, err, "failed to claim additional message")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -561,7 +562,7 @@ func (h *Handler) AckTaskSupplement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to acknowledge additional message")
+		writeTaskSupplementError(w, r, err, "failed to acknowledge additional message")
 		return
 	}
 	h.publishTaskSupplementUpdate(r, row)
@@ -571,7 +572,7 @@ func (h *Handler) AckTaskSupplement(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ackChatTaskSupplement(w http.ResponseWriter, r *http.Request, task db.AgentTaskQueue, messageID pgtype.UUID, delivered bool) {
 	tx, err := h.TxStarter.Begin(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to acknowledge chat guidance")
+		writeTaskSupplementError(w, r, err, "failed to acknowledge chat guidance")
 		return
 	}
 	defer tx.Rollback(r.Context())
@@ -594,12 +595,12 @@ func (h *Handler) ackChatTaskSupplement(w http.ResponseWriter, r *http.Request, 
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusConflict, "chat guidance is no longer deliverable")
 		} else {
-			writeError(w, http.StatusInternalServerError, "failed to acknowledge chat guidance")
+			writeTaskSupplementError(w, r, err, "failed to acknowledge chat guidance")
 		}
 		return
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to acknowledge chat guidance")
+		writeTaskSupplementError(w, r, err, "failed to acknowledge chat guidance")
 		return
 	}
 	for _, next := range queued {
@@ -607,6 +608,22 @@ func (h *Handler) ackChatTaskSupplement(w http.ResponseWriter, r *http.Request, 
 		h.TaskService.NotifyTaskEnqueued(r.Context(), next)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{})
+}
+
+// writeTaskSupplementError answers a failed daemon claim or acknowledgement.
+// The daemon polls claims every five seconds with a three-second deadline per
+// run, so a request it abandons (its run ended, its deadline hit) makes pgx
+// return context.Canceled: answer 499, which the request logger records at
+// Info. DO NOT go back to a bare 500 here: the request logger records every
+// 500 as an error with no cause, which pages Tower's sentinel on an alert
+// nobody can diagnose (JAKE-1155). Any other failure is logged with its cause
+// and still answers 500, so the daemon retries on its next poll.
+func writeTaskSupplementError(w http.ResponseWriter, r *http.Request, err error, msg string) {
+	if writeQueryCancellation(w, r, err) {
+		return
+	}
+	slog.Warn(msg, append(logger.RequestAttrs(r), "task_id", chi.URLParam(r, "taskId"), "error", err)...)
+	writeError(w, http.StatusInternalServerError, msg)
 }
 
 func stableTaskSupplementFailureReason(reason string) string {
