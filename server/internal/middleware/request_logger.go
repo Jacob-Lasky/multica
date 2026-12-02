@@ -115,6 +115,11 @@ var softNotFoundMarkers = []string{
 // distinct from both a successful response and a server-side failure.
 const StatusClientClosedRequest = 499
 
+// abandonedMaxDuration bounds which cancelled 5xx responses RequestLogger logs
+// at Info. It sits below the daemon client's 30 s timeout and above routine
+// request latency, so only a client that hung up early is downgraded.
+var abandonedMaxDuration = 5 * time.Second
+
 // RequestLogger is a structured HTTP request logger using slog.
 // It replaces Chi's built-in chimw.Logger with colored, structured output.
 func RequestLogger(next http.Handler) http.Handler {
@@ -172,8 +177,11 @@ func RequestLogger(next http.Handler) http.Handler {
 		// answer 499; the rest (JAKE-1639: a daemon dropping its task-status
 		// poll mid-query) are caught here so a client hanging up never logs at
 		// Error and pages through Tower's sentinel. The handler's own log line
-		// still records the cause.
-		abandoned := status >= 500 && errors.Is(r.Context().Err(), context.Canceled)
+		// still records the cause. A request that waited abandonedMaxDuration or
+		// longer keeps Error: a client giving up on a hung server (the daemon's
+		// 30 s timeout during a pool exhaustion, JAKE-591) is an outage.
+		abandoned := status >= 500 && duration < abandonedMaxDuration &&
+			errors.Is(r.Context().Err(), context.Canceled)
 		if abandoned {
 			attrs = append(attrs, "client_canceled", true)
 		}
