@@ -92,6 +92,35 @@ func TestRequestLogger_500StaysError(t *testing.T) {
 	requireLogLevel(t, logs, "ERROR", "WARN", "INFO")
 }
 
+// JAKE-1639: GetTaskStatus answered 500 when its daemon cancelled the poll
+// mid-query, and the Error line paged through Tower's sentinel.
+func TestRequestLogger_500AfterClientCancelLogsInfo(t *testing.T) {
+	logs := withCapturedLogs(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	handler := RequestLogger(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		cancel()
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/daemon/tasks/x/status", nil).WithContext(ctx)
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	requireLogLevel(t, logs, "INFO", "WARN", "ERROR")
+	if !strings.Contains(logs.String(), "status=500") || !strings.Contains(logs.String(), "client_canceled=true") {
+		t.Fatalf("abandoned 500 lost its status or marker: %s", logs.String())
+	}
+}
+
+func TestRequestLogger_500AfterDeadlineStaysError(t *testing.T) {
+	logs := withCapturedLogs(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
+	handler := RequestLogger(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/daemon/tasks/x/status", nil).WithContext(ctx)
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	requireLogLevel(t, logs, "ERROR", "WARN", "INFO")
+}
+
 func TestRequestLogger_ClientClosedRequestStaysInfo(t *testing.T) {
 	logs := runRequestLogger(t, 499, "")
 	requireLogLevel(t, logs, "INFO", "WARN", "ERROR")
