@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -165,7 +166,21 @@ func RequestLogger(next http.Handler) http.Handler {
 			}
 		}
 
+		// A 5xx written after the client cancelled the request is the handler
+		// reporting the cancellation (pgx returns context.Canceled), not a
+		// server failure: nobody reads that response. Handlers that know this
+		// answer 499; the rest (JAKE-1639: a daemon dropping its task-status
+		// poll mid-query) are caught here so a client hanging up never logs at
+		// Error and pages through Tower's sentinel. The handler's own log line
+		// still records the cause.
+		abandoned := status >= 500 && errors.Is(r.Context().Err(), context.Canceled)
+		if abandoned {
+			attrs = append(attrs, "client_canceled", true)
+		}
+
 		switch {
+		case abandoned:
+			slog.Info("http request", attrs...)
 		case status >= 500:
 			slog.Error("http request", attrs...)
 		case status == StatusClientClosedRequest:
