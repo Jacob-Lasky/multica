@@ -109,6 +109,22 @@ func TestRequestLogger_500AfterClientCancelLogsInfo(t *testing.T) {
 	}
 }
 
+// A client that gave up on a slow request (a hung database) is an outage.
+func TestRequestLogger_SlowCancelled500StaysError(t *testing.T) {
+	orig := abandonedMaxDuration
+	abandonedMaxDuration = 0
+	t.Cleanup(func() { abandonedMaxDuration = orig })
+	logs := withCapturedLogs(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	handler := RequestLogger(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		cancel()
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/daemon/tasks/x/status", nil).WithContext(ctx)
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	requireLogLevel(t, logs, "ERROR", "WARN", "INFO")
+}
+
 func TestRequestLogger_500AfterDeadlineStaysError(t *testing.T) {
 	logs := withCapturedLogs(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 0)
