@@ -2806,11 +2806,13 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
   const descVoice = useComposerVoice({
     insert: (text) => descEditorRef.current?.insertText(text) ?? false,
     scope: id,
+    // A guest reads the description; there is no editor to dictate into.
+    disabled: guest,
   });
   // The description's voice stack sticks to the bottom of the scroll area
   // while a long description runs past it. The pinned comment box is there
-  // too, with "Jump to latest" floating above it, so the stack sticks above
-  // both. Measured only while the stack shows.
+  // too, with its dock (Inbox actions, "Jump to latest") floating above it,
+  // so the stack sticks above both. Measured only while the stack shows.
   const descVoiceShowing = descVoice.showStrip || descVoice.showHud;
   const [pinnedComposerHeight, setPinnedComposerHeight] = useState(0);
   useEffect(() => {
@@ -2820,9 +2822,14 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
       return;
     }
     const measure = () => {
+      // The dock's row (Inbox actions, "Jump to latest") floats above the
+      // composer; measure what it shows, not the row's empty width.
       const box = el.getBoundingClientRect();
-      const jump = el.querySelector<HTMLElement>("[data-jump-to-latest]")?.getBoundingClientRect();
-      setPinnedComposerHeight(Math.round(box.bottom - Math.min(box.top, jump?.top ?? box.top)));
+      let top = box.top;
+      for (const item of el.querySelectorAll<HTMLElement>("[data-composer-dock] > *")) {
+        top = Math.min(top, item.getBoundingClientRect().top);
+      }
+      setPinnedComposerHeight(Math.round(box.bottom - top));
     };
     measure();
     const observer = new ResizeObserver(measure);

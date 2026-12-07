@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/dbreader"
 	"github.com/multica-ai/multica/server/internal/fieldlimit"
-	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/logger"
+	"github.com/multica-ai/multica/server/internal/service"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -578,11 +578,19 @@ func (h *Handler) ackChatTaskSupplement(w http.ResponseWriter, r *http.Request, 
 	defer tx.Rollback(r.Context())
 	q := h.Queries.WithTx(tx)
 	if _, err = q.LockChatSessionForTask(r.Context(), task.ID); err != nil {
-		writeError(w, http.StatusConflict, "chat session has ended")
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusConflict, "chat session has ended")
+		} else {
+			writeTaskSupplementError(w, r, err, "failed to acknowledge chat guidance")
+		}
 		return
 	}
 	if _, err = q.LockTaskForSupplementBind(r.Context(), task.ID); err != nil {
-		writeError(w, http.StatusConflict, "chat turn has ended")
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusConflict, "chat turn has ended")
+		} else {
+			writeTaskSupplementError(w, r, err, "failed to acknowledge chat guidance")
+		}
 		return
 	}
 	var queued []db.AgentTaskQueue

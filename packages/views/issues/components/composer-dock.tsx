@@ -78,7 +78,6 @@ export function JumpToLatestButton({
               transition: { duration: UI_MOTION_DURATION.micro, ease: UI_EASE_IN },
             }
       }
-      data-jump-to-latest=""
       className="pointer-events-auto absolute right-0 top-1/2 -mt-5"
     >
       <TooltipHint label={label} side="top">

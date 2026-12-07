@@ -13,13 +13,14 @@ interface TeamStatus {
 const h = vi.hoisted(() => ({
   chat: { floatingChatEnabled: true, isOpen: false },
   isMobile: false,
+  guest: false,
   workspace: { id: "ws-test" } as { id: string } | null,
   team: { working: [], stuck: [], byAgent: new Map() } as TeamStatus,
 }));
 
 vi.mock("@multica/core/permissions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@multica/core/permissions")>()),
-  useIsGuest: () => false,
+  useIsGuest: () => h.guest,
 }));
 vi.mock("@multica/core/chat", () => ({
   useChatStore: Object.assign(
@@ -63,6 +64,7 @@ beforeEach(() => {
   h.chat.floatingChatEnabled = true;
   h.chat.isOpen = false;
   h.isMobile = false;
+  h.guest = false;
   h.workspace = { id: "ws-test" };
   h.team = { working: [], stuck: [], byAgent: new Map() };
 });
@@ -109,6 +111,17 @@ describe("AppBottomBar", () => {
     renderBar();
 
     expect(screen.queryByTestId("chat-bar")).not.toBeInTheDocument();
+  });
+
+  it("gives a guest no voice agent, in the bar or floating below md", () => {
+    h.guest = true;
+    const { unmount } = renderBar();
+    expect(screen.queryByTestId("voice-agent-bar")).not.toBeInTheDocument();
+    unmount();
+
+    h.isMobile = true;
+    renderBar();
+    expect(screen.queryByTestId("voice-agent-floating")).not.toBeInTheDocument();
   });
 
   it("renders nothing without a workspace", () => {

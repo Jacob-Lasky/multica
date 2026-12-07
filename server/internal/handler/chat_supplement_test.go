@@ -191,11 +191,17 @@ func TestChatSupplementFallbacks(t *testing.T) {
 				}
 			}
 			var owner, status string
-			if err := testPool.QueryRow(t.Context(), `SELECT m.task_id::text, t.status FROM chat_message m JOIN agent_task_queue t ON t.id=m.task_id WHERE m.id=$1`, sent.MessageID).Scan(&owner, &status); err != nil {
+			var priority int32
+			if err := testPool.QueryRow(t.Context(), `SELECT m.task_id::text, t.status, t.priority FROM chat_message m JOIN agent_task_queue t ON t.id=m.task_id WHERE m.id=$1`, sent.MessageID).Scan(&owner, &status, &priority); err != nil {
 				t.Fatal(err)
 			}
 			if owner == taskID || status != "queued" {
 				t.Fatalf("fallback owner=%s status=%s", owner, status)
+			}
+			// A person's requeued guidance keeps a person's chat rank (the
+			// fork's 10), so urgent issue work (4) cannot overtake it.
+			if priority <= 4 {
+				t.Fatalf("requeued guidance priority %d, want above urgent issue work (4)", priority)
 			}
 			inputs, err := testHandler.Queries.ListChatInputMessages(t.Context(), parseUUID(owner))
 			if err != nil || len(inputs) != 1 || inputs[0].Content != "never lose this" {

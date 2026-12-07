@@ -98,6 +98,8 @@ export function AppBottomBar() {
     // unmounted, so a conversation in progress carries on; the button is back
     // when chat closes.
     const chatCoversCorner = onChatTab || (floatingChatEnabled && chatOpen);
+    // A guest gets no voice agent, as on the bar below.
+    if (guest) return null;
     return <VoiceAgentButton variant="floating" hidden={chatCoversCorner} />;
   }
   // Same gates as the floating window: the Settings preference, and the Chat
