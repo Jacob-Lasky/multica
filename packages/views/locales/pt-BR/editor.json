@@ -220,7 +220,8 @@
       "microphone_failed": "Não foi possível iniciar o microfone.",
       "no_speech": "Nenhuma fala foi detectada. Tente novamente mais perto do microfone.",
       "unavailable": "A entrada de voz não pode transcrever neste computador.",
-      "transcription_failed": "Falha na transcrição. Sua gravação foi mantida para que você possa tentar novamente."
+      "transcription_failed": "Falha na transcrição. Sua gravação foi mantida para que você possa tentar novamente.",
+      "stream_failed": "A conexão com o serviço de fala foi perdida. Tente novamente para recomeçar."
     },
     "models": {
       "more_languages": "mais {{more}}",

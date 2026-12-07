@@ -294,9 +294,9 @@
     "stop": "Stop talking to Multica",
     "dismiss": "Dismiss",
     "status": {
-      "connecting": "Connecting…",
+      "connecting": "Connecting...",
       "listening": "Listening",
-      "working": "Working…",
+      "working": "Working...",
       "speaking": "Speaking"
     },
     "errors": {

@@ -7,7 +7,7 @@
  * a raw path or URL from the agent: text it read in an issue could otherwise
  * send the browser anywhere.
  */
-import { paths, type WorkspacePaths } from "@multica/core/paths";
+import { issueRouteRef, paths, type WorkspacePaths } from "@multica/core/paths";
 import type { InboxItem, Workspace } from "@multica/core/types";
 
 // No "go back": browser history can hold pages outside the app (another site, the standalone voice page), and
@@ -72,7 +72,9 @@ export function resolveNavigate(
     const identifier = `${prefix}-${Number(m[2])}`;
     return {
       ok: true,
-      path: paths.workspace(target.slug).issueDetail(identifier),
+      // Only the spoken identifier is known here, which is the route segment
+      // the issue page wants; the UUID is never needed when it is present.
+      path: paths.workspace(target.slug).issueDetail(issueRouteRef({ id: identifier, identifier })),
       workspace: target.name,
       where: identifier,
     };

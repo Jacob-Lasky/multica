@@ -288,5 +288,22 @@
     "copy_table": "Copiar tabela",
     "copied": "Copiado",
     "copy_failed": "Não foi possível copiar"
+  },
+  "voice_agent": {
+    "start": "Falar com o Multica",
+    "stop": "Parar de falar com o Multica",
+    "dismiss": "Dispensar",
+    "status": {
+      "connecting": "Conectando...",
+      "listening": "Ouvindo",
+      "working": "Trabalhando...",
+      "speaking": "Falando"
+    },
+    "errors": {
+      "busy": "O agente de voz está ocupado. Tente novamente em instantes.",
+      "signed-out": "Entre novamente para usar a voz.",
+      "microphone": "Permita o acesso ao microfone para usar a voz.",
+      "failed": "A voz foi desconectada."
+    }
   }
 }

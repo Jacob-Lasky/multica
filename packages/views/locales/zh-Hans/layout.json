@@ -284,9 +284,9 @@
     "stop": "结束与 Multica 的对话",
     "dismiss": "关闭",
     "status": {
-      "connecting": "连接中…",
+      "connecting": "连接中...",
       "listening": "正在聆听",
-      "working": "处理中…",
+      "working": "处理中...",
       "speaking": "正在说话"
     },
     "errors": {

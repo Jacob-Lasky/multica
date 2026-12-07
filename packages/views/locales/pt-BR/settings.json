@@ -2202,6 +2202,7 @@
   },
   "voice_input": {
     "description": "Dite no chat, nos comentários e nas respostas. A fala é transcrita neste computador e nunca sai dele.",
+    "description_server": "Dite no chat, nos comentários e nas respostas. A fala é transmitida ao serviço de conversão de fala em texto configurado no seu servidor Multica.",
     "model_title": "Modelo de fala",
     "model_hint": "Os modelos rodam neste computador. Baixe um ou alterne entre os que você já tem.",
     "engine_unavailable": "A transcrição local no dispositivo não está disponível neste computador.",
@@ -2260,6 +2261,7 @@
     "history": {
       "title": "Histórico",
       "description": "As gravações e seus textos permanecem neste computador e nunca são enviados. Uma gravação que falhou ou foi interrompida pode ser transcrita novamente a partir do áudio.",
+      "description_kept": "Gravações mantidas neste computador. Reproduza ou exclua-as aqui e copie a transcrição quando houver uma.",
       "keep": {
         "title": "Manter histórico",
         "hint": "Por quanto tempo as gravações ficam neste computador.",
