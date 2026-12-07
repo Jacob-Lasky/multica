@@ -56,25 +56,25 @@ Alternar entre Quadro, Lista, Tabela, Raias e Gantt em uma aba também preserva 
 
 Sair da conta limpa todas as abas salvas na máquina, garantindo que a próxima pessoa a fazer login nunca veja páginas deixadas pela conta anterior.
 
-## Entrada por voz [#voice-input]
+## Entrada de voz [#voice-input]
 
-O Desktop pode transcrever fala diretamente para chat, comentários, respostas e descrições ao criar tarefas no seu computador. A entrada por voz vem **desativada por padrão** e não está disponível no aplicativo web.
+O Desktop pode transcrever fala diretamente para chat, comentários, respostas e descrições ao criar tarefas no seu computador. A entrada de voz vem **desativada por padrão**. O aplicativo web também oferece entrada de voz quando o servidor Multica a tem configurada.
 
-1. Abra **Configurações → Entrada por voz** e ative **Entrada por voz**.
+1. Abra **Configurações → Entrada de voz** e ative **Entrada de voz**.
 2. Baixe um modelo de fala para os idiomas que você usa. O download exige conexão com a internet; depois de instalado o modelo, a transcrição roda localmente. Se a página informar que a transcrição local está indisponível, esta compilação não possui um mecanismo de fala utilizável no seu computador.
 3. Permita o acesso ao microfone quando solicitado. Você pode escolher e testar o microfone na mesma página de configurações.
 
 O modo padrão **Tocar ou segurar** oferece duas formas de ditar: clique no microfone para começar e depois clique na marca de seleção para inserir o texto; ou segure o microfone enquanto fala e solte para inserir. A inserção coloca o texto no editor para você revisar. No chat e em comentários, o botão de enviar na barra de gravação — ou `Enter` enquanto essa barra estiver gravando — transcreve e envia. `Esc` cancela.
 
-O atalho de voz vem **sem atribuição por padrão**. Defina-o em **Configurações → Atalhos**; ele funciona sempre que um editor suportado estiver visível, mesmo sem foco. Você também pode escolher ativação apenas por toque ou apenas por segurar em **Entrada por voz**.
+O atalho de voz vem **sem atribuição por padrão**. Defina-o em **Configurações → Atalhos**; ele funciona sempre que um editor suportado estiver visível, mesmo sem foco. Você também pode escolher ativação apenas por toque ou apenas por segurar em **Entrada de voz**.
 
 ### Gravações e histórico
 
 O áudio é transcrito neste computador sem ser enviado para fora para transcrição, a menos que seu servidor Multica ofereça entrada de voz ([`DEEPGRAM_API_KEY`](/environment-variables)): nesse caso, o Desktop transmite o áudio direto ao Deepgram com um token de curta duração emitido pelo servidor. O texto que você envia é submetido como uma mensagem de chat ou comentário comum.
 
-Gravações e transcrições são mantidas localmente por **30 dias por padrão**. Em **Configurações → Entrada por voz → Histórico**, você pode reproduzir gravações, copiar texto, tentar transcrever novamente, excluir itens ou limpar tudo. **Manter histórico** oferece as opções sem retenção, 1 dia, 7 dias, 30 dias ou para sempre.
+Gravações e transcrições são mantidas localmente por **30 dias por padrão**. Em **Configurações → Entrada de voz → Histórico**, você pode reproduzir gravações, copiar texto, tentar transcrever novamente, excluir itens ou limpar tudo. **Manter histórico** oferece as opções sem retenção, 1 dia, 7 dias, 30 dias ou para sempre.
 
-Desativar **Entrada por voz** oculta o microfone e desativa seu atalho. Isso não exclui gravações já salvas; o histórico continua acessível na mesma página.
+Desativar **Entrada de voz** oculta o microfone e desativa seu atalho. Isso não exclui gravações já salvas; o histórico continua acessível na mesma página.
 
 ## Daemon integrado
 

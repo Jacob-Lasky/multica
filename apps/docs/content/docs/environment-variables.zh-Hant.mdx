@@ -235,8 +235,8 @@ collab 只能執行單一執行個體：每份開啟的文件狀態都存放在�
 | 自託管 Git | `MULTICA_VCS_SECRET_KEY` | base64 編碼的 32 位元組加密金鑰（`openssl rand -base64 32`）；未配置時該功能整體不可用 |
 | 金鑰輪換 | `MULTICA_<NAME>_SECRET_KEY_PREVIOUS` | 可選的舊版 base64 編碼 32 位元組金鑰，用於不停機輪換 `MULTICA_<NAME>_SECRET_KEY`（支援 `LARK`、`SLACK`、`DINGTALK`、`WECOM`、`WEIXIN`、`TELEGRAM`、`VCS`）。服務端使用新金鑰加密，並同時解密新舊兩把金鑰的密文 |
 | 主題商店 | `MULTICA_THEME_REGISTRY_URL` | 改用其他倉庫的 `index.json`，例如官方倉庫的 fork；見 [主題與外觀](/themes#自託管) |
-| 語音輸入 | `DEEPGRAM_API_KEY` | 開啟由伺服器支援的語音輸入：Web 端提供麥克風（先在設定 → 語音輸入中啟用），桌面端也以同樣方式把語音串流傳送到 Deepgram，而不在本機轉寫。瀏覽器使用伺服器為每次聽寫簽發的 30 秒權杖把語音串流傳送到 Deepgram，金鑰不會離開伺服器。權杖只用於開啟串流：已開啟的串流會一直持續到停止。未設定時，Web 端不顯示麥克風 |
-| 語音輸入 | `DEEPGRAM_STT_MODEL` | Web 語音輸入的串流模型；預設 `flux-general-en`，說話人每說完一句就輸入這一句 |
+| 語音輸入 | `DEEPGRAM_API_KEY` | 開啟由伺服器支援的語音輸入：Web 端提供麥克風（先在設定 → 語音輸入中啟用），桌面端也以同樣方式把語音串流傳送到 Deepgram，而不在本機轉寫。瀏覽器使用伺服器為每次聽寫簽發的 30 秒權杖把語音串流傳送到 Deepgram，金鑰不會傳到瀏覽器或桌面端。權杖只用於開啟串流：已開啟的串流會一直持續到停止。未設定時，Web 端不顯示麥克風 |
+| 語音輸入 | `DEEPGRAM_STT_MODEL` | Web 端和桌面端經由伺服器的語音輸入所用的串流模型；預設 `flux-general-en`，說話人每說完一句就輸入這一句 |
 
 如需在不中斷已有連線的情況下輪換整合金鑰，先將新金鑰寫入 `MULTICA_<NAME>_SECRET_KEY`、舊金鑰寫入 `MULTICA_<NAME>_SECRET_KEY_PREVIOUS` 並部署，隨後執行 `server/cmd/rekey_secrets` 重新加密存量資料（步驟見 `server/cmd/rekey_secrets/README.md`），待校驗命令以退出碼 0 完成後再移除 `*_PREVIOUS`。
 
