@@ -70,7 +70,7 @@ Le raccourci vocal est **non défini par défaut**. Attribuez-le dans **Paramèt
 
 ### Enregistrements et historique
 
-La transcription s'effectue sur cet ordinateur, sans envoyer l'audio à un service de transcription. Le texte que vous envoyez est soumis comme un message de chat ou un commentaire ordinaire.
+La transcription s'effectue sur cet ordinateur, sans envoyer l'audio à un service de transcription, sauf si votre serveur Multica propose la saisie vocale ([`DEEPGRAM_API_KEY`](/environment-variables)) : Desktop envoie alors l'audio directement à Deepgram avec un jeton de courte durée émis par le serveur. Le texte que vous envoyez est soumis comme un message de chat ou un commentaire ordinaire.
 
 Les enregistrements et transcriptions sont conservés localement **30 jours par défaut**. Dans **Paramètres → Saisie vocale → Historique**, vous pouvez écouter les enregistrements, copier le texte, relancer la transcription, supprimer une entrée ou tout effacer. **Conserver l'historique** propose de ne rien conserver, ou de conserver les entrées 1 jour, 7 jours, 30 jours ou toujours.
 
