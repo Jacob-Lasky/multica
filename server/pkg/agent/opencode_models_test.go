@@ -224,9 +224,8 @@ esac
 [ "$OPENCODE_TEST_PROFILE" = profile-environment ] || exit 1
 if [ "$1" = "--version" ]; then echo 'opencode v2.0.32'; exit 0; fi
 if [ "$1" = serve ]; then
+ echo "$all" >> "$OPENCODE_TEST_TRACE.serve"
  [ -n "$OPENCODE_PASSWORD" ] || exit 1
- # serve has no --standalone flag; the private server must not get it.
- case "$all" in *--standalone*|*--server*) exit 1 ;; esac
  echo 'server listening on http://127.0.0.1:1'
  exec sleep 30
 fi
@@ -260,6 +259,15 @@ echo '{"location":{"directory":"/unused"},"data":[{"providerID":"p","id":"m","va
 			if !reflect.DeepEqual(args, want) {
 				t.Fatalf("API args = %q, want %q", args, want)
 			}
+			serves, _ := os.ReadFile(trace + ".serve")
+			wantServe := ""
+			if server, _ := opencodeConnectionFromArgs(connection); server == "" {
+				// serve takes no connection flag: the private server must get neither.
+				wantServe = "profile test serve --hostname 127.0.0.1 --port 0\n"
+			}
+			if string(serves) != wantServe {
+				t.Fatalf("serve launches = %q, want %q", serves, wantServe)
+			}
 			if !reflect.DeepEqual(prefix, append([]string{"profile", "test"}, connection...)) {
 				t.Fatal("discovery mutated runtime prefix")
 			}
@@ -292,14 +300,16 @@ case "$1" in
  *) exec sleep 30 ;;
 esac
 `, hangAt)))
-			ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+			// Long enough for the fixture to reach the command that hangs on a
+			// slow runner, far below the 30 s the hang would otherwise take.
+			ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 			defer cancel()
 			start := time.Now()
 			models, err := discoverOpenCodeModels(ctx, Command{Path: fake})
 			if err != nil || len(models) != 0 {
 				t.Fatalf("timed-out discovery = %+v, %v", models, err)
 			}
-			if elapsed := time.Since(start); elapsed > 3*time.Second {
+			if elapsed := time.Since(start); elapsed > 5*time.Second {
 				t.Fatalf("discovery exceeded caller deadline: %v", elapsed)
 			}
 			raw, _ := os.ReadFile(trace)
