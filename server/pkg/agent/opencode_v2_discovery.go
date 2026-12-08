@@ -1,0 +1,127 @@
+package agent
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"io"
+	"net/url"
+	"os"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// OpenCode 2.x boots a location lazily and settles its plugins and providers
+// after the first request for that directory has already been answered: its
+// own API documents that the /api/model "snapshot may precede initial plugin
+// settlement", and its ACP layer polls until the catalog is non-empty. A
+// one-shot `opencode api --standalone` request therefore always receives an
+// empty list, the discovery fell back to plain `opencode models` IDs, and
+// every model lost its variants, so a saved thinking level was rejected as
+// "does not advertise thinking-level control" (WORK-1318, OpenCode 2.4.5).
+//
+// opencodeV2SettleBudget bounds the wait for a non-empty list. It matches the
+// 5 s OpenCode's ACP catalog load allows, and it leaves the rest of the
+// discovery deadline for the `opencode models` fallback when the catalog is
+// genuinely empty.
+var (
+	opencodeV2SettleBudget  = 5 * time.Second
+	opencodeV2PollInterval  = 100 * time.Millisecond
+	opencodeServeListenLine = "server listening on "
+)
+
+// discoverOpenCodeV2Models reads the 2.x model API, waiting for the catalog to
+// settle. An explicitly selected server in the runtime prefix is asked
+// directly. Otherwise discovery starts its own private `opencode serve`, so
+// the profile environment and cwd are inherited and no resident service is
+// started, and polls it until the catalog is populated.
+func discoverOpenCodeV2Models(ctx context.Context, runtimeCmd Command, directory string) []Model {
+	path := "/api/model?" + url.Values{"location[directory]": {directory}}.Encode()
+	settleCtx, cancel := context.WithTimeout(ctx, opencodeV2SettleBudget)
+	defer cancel()
+	if server, _ := opencodeConnectionFromArgs(runtimeCmd.Prefix); server != "" {
+		return pollOpenCodeV2Models(settleCtx, runtimeCmd, path, nil, nil)
+	}
+	// `--standalone` asks every client command for its own throwaway server;
+	// discovery supplies one server for all its polls instead.
+	private := runtimeCmd.withFilteredPrefix(func(prefix []string) []string {
+		kept := make([]string, 0, len(prefix))
+		for _, arg := range prefix {
+			if arg != "--standalone" {
+				kept = append(kept, arg)
+			}
+		}
+		return kept
+	})
+	secret := make([]byte, 24)
+	if _, err := rand.Read(secret); err != nil {
+		return nil
+	}
+	env := append(os.Environ(), "OPENCODE_PASSWORD="+hex.EncodeToString(secret))
+
+	serve := private.exec(settleCtx, "serve", "--hostname", "127.0.0.1", "--port", "0")
+	hideAgentWindow(serve)
+	serve.Env = env
+	serve.WaitDelay = probeWaitDelay
+	stdout, err := serve.StdoutPipe()
+	if err != nil {
+		return nil
+	}
+	if err := startOwnedProcessTree(serve, runtimeCmd.logger); err != nil {
+		return nil
+	}
+	defer func() {
+		signalProcessGroup(serve, syscall.SIGKILL)
+		_ = serve.Wait()
+		releaseProcessGroup(serve)
+	}()
+
+	serverURL := make(chan string, 1)
+	go func() {
+		scanner := bufio.NewScanner(stdout)
+		for scanner.Scan() {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(scanner.Text()), opencodeServeListenLine); ok {
+				serverURL <- strings.TrimSpace(rest)
+				break
+			}
+		}
+		close(serverURL)
+		// Keep draining so a chatty server never blocks on a full pipe.
+		_, _ = io.Copy(io.Discard, stdout)
+	}()
+	var address string
+	select {
+	case address = <-serverURL:
+	case <-settleCtx.Done():
+	}
+	if address == "" {
+		return nil
+	}
+	return pollOpenCodeV2Models(settleCtx, private, path, []string{"--server", address}, env)
+}
+
+// pollOpenCodeV2Models repeats the model request until it returns models or
+// ctx ends. A request that fails or returns an empty list is retried: both are
+// what a server whose location is still booting answers.
+func pollOpenCodeV2Models(ctx context.Context, runtimeCmd Command, path string, connection, env []string) []Model {
+	args := append([]string{"api", "GET", path}, connection...)
+	for {
+		cmd := runtimeCmd.exec(ctx, args...)
+		hideAgentWindow(cmd)
+		if env != nil {
+			cmd.Env = env
+		}
+		if out, err := outputOwned(cmd, runtimeCmd.logger); err == nil {
+			if models := parseOpenCodeV2Models(out); len(models) > 0 {
+				return models
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(opencodeV2PollInterval):
+		}
+	}
+}
