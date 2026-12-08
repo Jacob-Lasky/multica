@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -894,21 +893,8 @@ func discoverOpenCodeModelsWithin(ctx context.Context, runtimeCmd Command, attem
 	parsed, versionErr := parseSemver(version)
 	var models []Model
 	if versionErr == nil && parsed.Major >= 2 {
-		// Use a private server so profile environment and cwd are inherited and
-		// discovery does not start a resident service. An explicitly selected
-		// server in the runtime prefix must still win.
 		if directory, err := os.Getwd(); err == nil {
-			query := url.Values{"location[directory]": {directory}}
-			args := []string{"api", "GET", "/api/model?" + query.Encode()}
-			server, standalone := opencodeConnectionFromArgs(runtimeCmd.Prefix)
-			if server == "" && !standalone {
-				args = append(args, "--standalone")
-			}
-			cmd := runtimeCmd.exec(metadataCtx, args...)
-			hideAgentWindow(cmd)
-			if out, err := outputOwned(cmd, runtimeCmd.logger); err == nil {
-				models = parseOpenCodeV2Models(out)
-			}
+			models = discoverOpenCodeV2Models(metadataCtx, runtimeCmd, directory)
 		}
 	} else {
 		cmd := runtimeCmd.exec(metadataCtx, "models", "--verbose")
@@ -1072,6 +1058,7 @@ type opencodeModelVariant struct {
 }
 
 var opencodeVariantLabel = map[string]string{
+	"off":     "Off",
 	"none":    "None",
 	"minimal": "Minimal",
 	"low":     "Low",
@@ -1082,6 +1069,7 @@ var opencodeVariantLabel = map[string]string{
 }
 
 var opencodeVariantOrder = map[string]int{
+	"off":     0,
 	"none":    0,
 	"minimal": 1,
 	"low":     2,

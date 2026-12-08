@@ -858,6 +858,7 @@ func TestDiscoverOpenCodeModelsFallsBackAfterMetadataTimeout(t *testing.T) {
 			writeTestExecutable(t, fake, []byte(fmt.Sprintf(`#!/bin/sh
 case "$1 ${2:-}" in
   '--version ') echo '%s' ;;
+  'serve '*) echo 'server listening on http://127.0.0.1:1'; exec sleep 60 ;;
   '%s') : > "$MULTICA_TEST_OPENCODE_METADATA_MARKER"; exec sleep 60 ;;
   'models ') echo 'openai/gpt-4o' ;;
   *) exit 2 ;;
