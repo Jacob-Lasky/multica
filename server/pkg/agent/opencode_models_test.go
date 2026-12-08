@@ -209,8 +209,12 @@ func TestDiscoverOpenCodeV2ModelsPreservesProfileAndLocation(t *testing.T) {
 			trace := filepath.Join(dir, "trace")
 			t.Setenv("OPENCODE_TEST_TRACE", trace)
 			t.Setenv("OPENCODE_TEST_PROFILE", "profile-environment")
+			// An explicit server's password comes from the daemon's own
+			// environment; the private server gets a fresh one.
+			t.Setenv("OPENCODE_PASSWORD", "")
 			fake := filepath.Join(dir, "wrapper")
 			writeTestExecutable(t, fake, []byte(`#!/bin/sh
+all="$*"
 [ "$1" = profile ] && [ "$2" = test ] || exit 1
 shift 2
 case "$1" in
@@ -221,6 +225,8 @@ esac
 if [ "$1" = "--version" ]; then echo 'opencode v2.0.32'; exit 0; fi
 if [ "$1" = serve ]; then
  [ -n "$OPENCODE_PASSWORD" ] || exit 1
+ # serve has no --standalone flag; the private server must not get it.
+ case "$all" in *--standalone*|*--server*) exit 1 ;; esac
  echo 'server listening on http://127.0.0.1:1'
  exec sleep 30
 fi
@@ -265,16 +271,26 @@ func TestDiscoverOpenCodeV2ModelsDeadline(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX shell fixture")
 	}
-	for _, hangAt := range []string{"version", "api"} {
+	for _, hangAt := range []string{"version", "serve", "api"} {
 		t.Run(hangAt, func(t *testing.T) {
-			fake := filepath.Join(t.TempDir(), "opencode")
+			dir := t.TempDir()
+			trace := filepath.Join(dir, "trace")
+			t.Setenv("OPENCODE_TEST_TRACE", trace)
+			fake := filepath.Join(dir, "opencode")
 			writeTestExecutable(t, fake, []byte(fmt.Sprintf(`#!/bin/sh
-if [ "$1" = "--version" ]; then
- [ '%s' = version ] && exec sleep 30
- echo 'opencode v2.0.32'
- exit 0
-fi
-exec sleep 30
+hang='%s'
+echo "$1" >> "$OPENCODE_TEST_TRACE"
+case "$1" in
+ --version)
+  [ "$hang" = version ] && exec sleep 30
+  echo 'opencode v2.0.32'
+  ;;
+ serve)
+  [ "$hang" = serve ] || echo 'server listening on http://127.0.0.1:1'
+  exec sleep 30
+  ;;
+ *) exec sleep 30 ;;
+esac
 `, hangAt)))
 			ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 			defer cancel()
@@ -285,6 +301,10 @@ exec sleep 30
 			}
 			if elapsed := time.Since(start); elapsed > 3*time.Second {
 				t.Fatalf("discovery exceeded caller deadline: %v", elapsed)
+			}
+			raw, _ := os.ReadFile(trace)
+			if want := map[string]string{"version": "--version", "serve": "serve", "api": "api"}[hangAt]; !strings.Contains(string(raw), want+"\n") {
+				t.Fatalf("hang at %s never reached; calls = %q", hangAt, raw)
 			}
 		})
 	}
