@@ -409,3 +409,48 @@ esac
 		t.Fatalf("thinking level off rejected: %+v, %v", check, err)
 	}
 }
+
+// WORK-1363: the first non-empty /api/model answer can hold the built-in
+// models without the configured provider. Discovery must keep polling until
+// the list stops changing instead of returning that partial list.
+func TestDiscoverOpenCodeV2ModelsWaitsForProvidersToSettle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell fixture")
+	}
+	previous := opencodeV2StableWindow
+	opencodeV2StableWindow = 400 * time.Millisecond
+	t.Cleanup(func() { opencodeV2StableWindow = previous })
+	dir := t.TempDir()
+	t.Setenv("OPENCODE_TEST_STATE", filepath.Join(dir, "polls"))
+	fake := filepath.Join(dir, "opencode")
+	writeTestExecutable(t, fake, []byte(`#!/bin/sh
+case "$1" in
+ --version) echo 'opencode v2.4.5' ;;
+ serve) echo 'server listening on http://127.0.0.1:1'; exec sleep 30 ;;
+ api)
+  [ "$4" = --server ] || { echo '{"data":[]}'; exit 0; }
+  echo x >> "$OPENCODE_TEST_STATE"
+  if [ "$(wc -l < "$OPENCODE_TEST_STATE")" -lt 3 ]; then
+   echo '{"location":{"directory":"/w"},"data":[{"providerID":"opencode","id":"big-pickle","variants":[]}]}'
+   exit 0
+  fi
+  echo '{"location":{"directory":"/w"},"data":[{"providerID":"opencode","id":"big-pickle","variants":[]},{"providerID":"local","id":"qwen","variants":[{"id":"off"},{"id":"low"}]}]}'
+  ;;
+ models) echo opencode/big-pickle ;;
+ *) exit 1 ;;
+esac
+`))
+	catalog, err := discoverOpenCodeModels(context.Background(), Command{Path: fake})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range catalog.Models {
+		if m.ID == "local/qwen" {
+			found = m.Thinking != nil
+		}
+	}
+	if !found {
+		t.Fatalf("settled provider missing or without levels: %+v", catalog.Models)
+	}
+}

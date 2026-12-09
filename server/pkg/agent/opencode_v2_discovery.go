@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"syscall"
 	"time"
@@ -27,8 +28,15 @@ import (
 // discovery deadline for the `opencode models` fallback when the catalog is
 // genuinely empty.
 var (
-	opencodeV2SettleBudget  = 5 * time.Second
-	opencodeV2PollInterval  = 100 * time.Millisecond
+	opencodeV2SettleBudget = 5 * time.Second
+	opencodeV2PollInterval = 100 * time.Millisecond
+	// opencodeV2StableWindow is how long the model list must stay identical
+	// before it is trusted. Providers settle one at a time, so the first
+	// non-empty answer can hold only the built-in models and miss the
+	// configured one (WORK-1363: "model local/qwen4-35b-a3b was not found in
+	// the runtime catalog" on 10 of 44 Qwen runs). DO NOT return the first
+	// non-empty list again.
+	opencodeV2StableWindow  = time.Second
 	opencodeServeListenLine = "server listening on "
 )
 
@@ -102,11 +110,16 @@ func discoverOpenCodeV2Models(ctx context.Context, runtimeCmd Command, directory
 	return pollOpenCodeV2Models(settleCtx, private, path, []string{"--server", address}, env)
 }
 
-// pollOpenCodeV2Models repeats the model request until it returns models or
-// ctx ends. A request that fails or returns an empty list is retried: both are
-// what a server whose location is still booting answers.
+// pollOpenCodeV2Models repeats the model request until the list has been
+// identical for opencodeV2StableWindow, or ctx ends. A request that fails or
+// returns an empty list is retried: both are what a server whose location is
+// still booting answers. A non-empty list is not final either, because
+// providers settle incrementally; when ctx ends after one was seen, the last
+// one is returned.
 func pollOpenCodeV2Models(ctx context.Context, runtimeCmd Command, path string, connection, env []string) []Model {
 	args := append([]string{"api", "GET", path}, connection...)
+	var last []Model
+	var stableSince time.Time
 	for {
 		cmd := runtimeCmd.exec(ctx, args...)
 		hideAgentWindow(cmd)
@@ -115,12 +128,16 @@ func pollOpenCodeV2Models(ctx context.Context, runtimeCmd Command, path string, 
 		}
 		if out, err := outputOwned(cmd, runtimeCmd.logger); err == nil {
 			if models := parseOpenCodeV2Models(out); len(models) > 0 {
-				return models
+				if !reflect.DeepEqual(models, last) {
+					last, stableSince = models, time.Now()
+				} else if time.Since(stableSince) >= opencodeV2StableWindow {
+					return last
+				}
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return nil
+			return last
 		case <-time.After(opencodeV2PollInterval):
 		}
 	}
