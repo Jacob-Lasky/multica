@@ -892,7 +892,8 @@ func discoverOpenCodeModelsWithin(ctx context.Context, runtimeCmd Command, attem
 	version, _ := detectCLIVersion(metadataCtx, runtimeCmd)
 	parsed, versionErr := parseSemver(version)
 	var models []Model
-	if versionErr == nil && parsed.Major >= 2 {
+	v2 := versionErr == nil && parsed.Major >= 2
+	if v2 {
 		if directory, err := os.Getwd(); err == nil {
 			models = discoverOpenCodeV2Models(metadataCtx, runtimeCmd, directory)
 		}
@@ -919,9 +920,23 @@ func discoverOpenCodeModelsWithin(ctx context.Context, runtimeCmd Command, attem
 	if len(models) == 0 {
 		return Catalog{Models: []Model{}}, nil
 	}
-	// After a timeout, the plain IDs can populate the picker but cannot
-	// validate saved variants or replace an existing complete catalog.
-	return Catalog{Models: models, Fallback: metadataTimedOut}, nil
+	// After a timeout, or when OpenCode 2.x's catalog never settled within its
+	// own budget (a shorter child of metadataCtx, so metadataTimedOut stays
+	// false), these plain IDs can populate the picker but cannot validate saved
+	// variants or replace an existing complete catalog. DO NOT report them as
+	// verified: a verified catalog without variants rejects every saved thinking
+	// level as "does not advertise thinking-level control" (WORK-1363: 8 of 8
+	// runs of a 10-run burst).
+	// A verbose plain listing can still carry variants (a stale or older 2.x
+	// build): then the levels are known and the catalog stays verified.
+	unverifiedV2 := v2
+	for _, model := range models {
+		if model.Thinking != nil {
+			unverifiedV2 = false
+			break
+		}
+	}
+	return Catalog{Models: models, Fallback: metadataTimedOut || unverifiedV2}, nil
 }
 
 // OpenCode 2.x GET /api/model returns Location.response(Model.Info[]): an

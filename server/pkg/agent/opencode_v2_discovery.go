@@ -23,12 +23,13 @@ import (
 // every model lost its variants, so a saved thinking level was rejected as
 // "does not advertise thinking-level control" (WORK-1318, OpenCode 2.4.5).
 //
-// opencodeV2SettleBudget bounds the wait for a non-empty list. It matches the
-// 5 s OpenCode's ACP catalog load allows, and it leaves the rest of the
+// opencodeV2SettleBudget bounds the wait for a non-empty list. OpenCode's ACP
+// catalog load allows 5 s on an idle host; ten concurrent task starts took
+// longer (WORK-1363), so the budget is 10 s. It leaves the rest of the
 // discovery deadline for the `opencode models` fallback when the catalog is
 // genuinely empty.
 var (
-	opencodeV2SettleBudget = 5 * time.Second
+	opencodeV2SettleBudget = 10 * time.Second
 	opencodeV2PollInterval = 100 * time.Millisecond
 	// opencodeV2StableWindow is how long the model list must stay identical
 	// before it is trusted. Providers settle one at a time, so the first

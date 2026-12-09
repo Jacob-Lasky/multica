@@ -454,3 +454,29 @@ esac
 		t.Fatalf("settled provider missing or without levels: %+v", catalog.Models)
 	}
 }
+
+// WORK-1363: when OpenCode 2.x's catalog never settles inside the settle
+// budget, the plain `opencode models` IDs carry no variants and must come back
+// as an unverified fallback. Reported as verified, they rejected every saved
+// thinking level as "does not advertise thinking-level control".
+func TestDiscoverOpenCodeV2ModelsUnsettledCatalogIsFallback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell fixture")
+	}
+	setOpenCodeV2SettleBudget(t, 400*time.Millisecond)
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "opencode")
+	writeTestExecutable(t, fake, []byte(`#!/bin/sh
+case "$1" in
+ --version) echo 'opencode v2.4.5' ;;
+ serve) echo 'server listening on http://127.0.0.1:1'; exec sleep 30 ;;
+ api) echo '{"data":[]}' ;;
+ models) echo local/qwen ;;
+ *) exit 1 ;;
+esac
+`))
+	catalog, err := discoverOpenCodeModels(context.Background(), Command{Path: fake})
+	if err != nil || len(catalog.Models) != 1 || !catalog.Fallback {
+		t.Fatalf("catalog = %+v, err = %v; want one model with Fallback true", catalog, err)
+	}
+}
