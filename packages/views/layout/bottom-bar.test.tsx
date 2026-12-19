@@ -42,6 +42,7 @@ vi.mock("../voice-agent/voice-agent-button", () => ({
     <div data-testid={`voice-agent-${variant}`} data-hidden={hidden ? "true" : "false"} />
   ),
 }));
+vi.mock("../runtimes/components/bottom-bar-quota", () => ({ RuntimeQuotaStatus: () => null }));
 
 function renderBar(pathname = "/acme/issues") {
   const adapter: NavigationAdapter = {

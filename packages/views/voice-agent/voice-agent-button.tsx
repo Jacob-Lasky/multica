@@ -215,7 +215,7 @@ export function VoiceAgentButton({
             variant === "bar"
               ? BOTTOM_BAR_ICON_ITEM_CLASS
               : // eslint-disable-next-line no-restricted-syntax -- a launcher: the same round button as the chat launcher, in the opposite corner
-                "flex size-[var(--chat-launcher-size)] items-center justify-center rounded-full bg-surface-raised text-muted-foreground shadow-[var(--floating-shadow)] ring-1 ring-surface-border",
+                "flex size-[var(--chat-launcher-size)] items-center justify-center rounded-full bg-surface-raised text-muted-foreground shadow-floating ring-1 ring-surface-border",
             on && "text-brand",
             on && snap.status !== "listening" && "animate-chat-impulse",
           )}
@@ -242,7 +242,7 @@ function VoiceAgentCaption({ snap, variant }: { snap: VoiceAgentSnapshot; varian
       aria-live="polite"
       data-slot="voice-agent-caption"
       className={cn(
-        "absolute bottom-full left-0 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-lg bg-surface-raised p-3 text-caption shadow-[var(--floating-shadow)] ring-1 ring-surface-border",
+        "absolute bottom-full left-0 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-lg bg-surface-raised p-3 text-caption shadow-floating ring-1 ring-surface-border",
         variant === "bar" ? "mb-2" : "mb-3",
       )}
     >
@@ -254,7 +254,7 @@ function VoiceAgentCaption({ snap, variant }: { snap: VoiceAgentSnapshot; varian
           </button>
         )}
       </div>
-      {snap.heard && <p className="mt-1.5 text-right text-foreground/70">{snap.heard}</p>}
+      {snap.heard && <p className="mt-1.5 text-right text-muted-foreground">{snap.heard}</p>}
       {snap.said && <p className="mt-1 text-foreground">{snap.said}</p>}
     </div>
   );

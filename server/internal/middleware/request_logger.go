@@ -10,6 +10,8 @@ import (
 	"time"
 
 	chimw "github.com/go-chi/chi/v5/middleware"
+
+	"github.com/multica-ai/multica/server/internal/querycancel"
 )
 
 // webhookTriggerIDKeyType is unexported so foreign packages cannot collide on
@@ -115,9 +117,36 @@ var softNotFoundMarkers = []string{
 // distinct from both a successful response and a server-side failure.
 const StatusClientClosedRequest = 499
 
-// abandonedMaxDuration bounds which cancelled 5xx responses RequestLogger logs
-// at Info. It sits below the daemon client's 30 s timeout and above routine
-// request latency, so only a client that hung up early is downgraded.
+// TrackQueryCancellation attaches a querycancel marker to r unless one is
+// already present, so the request logger and HTTP metrics can share it.
+func TrackQueryCancellation(r *http.Request) *http.Request {
+	ctx := r.Context()
+	if tracked := querycancel.Track(ctx); tracked != ctx {
+		return r.WithContext(tracked)
+	}
+	return r
+}
+
+// RecordedStatus returns the status the request logger and HTTP metrics
+// record for a finished request. A 4xx/5xx written after a database call
+// failed because the client went away is recorded as 499: the handler's error
+// status describes the disconnect, not a server or client fault. Successful
+// statuses are kept, so a download or write that completed still counts as
+// one. r must have passed through TrackQueryCancellation.
+func RecordedStatus(r *http.Request, status int) int {
+	if status >= 400 && querycancel.Observed(r.Context()) {
+		return StatusClientClosedRequest
+	}
+	return status
+}
+
+// abandonedMaxDuration bounds the outage guard in RequestLogger. A 5xx whose
+// client gave up after waiting this long or more keeps its written status and
+// logs at Error even when querycancel observed the cancellation. It sits
+// below the daemon client's 30 s timeout and above routine request latency:
+// a client giving up on a hung server (the daemon's 30 s timeout during a
+// pool exhaustion, JAKE-591) is an outage, while a daemon dropping a poll
+// mid-query (JAKE-1639) is a routine disconnect RecordedStatus records 499.
 var abandonedMaxDuration = 5 * time.Second
 
 // RequestLogger is a structured HTTP request logger using slog.
@@ -130,6 +159,7 @@ func RequestLogger(next http.Handler) http.Handler {
 			return
 		}
 
+		r = TrackQueryCancellation(r)
 		start := time.Now()
 		ww := chimw.NewWrapResponseWriter(w, r.ProtoMajor)
 
@@ -142,13 +172,26 @@ func RequestLogger(next http.Handler) http.Handler {
 		next.ServeHTTP(ww, r)
 
 		duration := time.Since(start)
-		status := ww.Status()
+		writtenStatus := ww.Status()
+		status := RecordedStatus(r, writtenStatus)
+
+		// The outage guard (JAKE-591): a 5xx whose client gave up after
+		// waiting abandonedMaxDuration or longer describes a hung server,
+		// not a routine disconnect. Keep the written status so it logs at
+		// Error even though the cancellation was observed.
+		if status != writtenStatus && writtenStatus >= 500 &&
+			duration >= abandonedMaxDuration {
+			status = writtenStatus
+		}
 
 		attrs := []any{
 			"method", r.Method,
 			"path", redactWebhookPath(r.URL.Path),
 			"status", status,
 			"duration", duration.Round(time.Microsecond).String(),
+		}
+		if status != writtenStatus {
+			attrs = append(attrs, "original_status", writtenStatus)
 		}
 		if rid := chimw.GetReqID(r.Context()); rid != "" {
 			attrs = append(attrs, "request_id", rid)
@@ -179,9 +222,12 @@ func RequestLogger(next http.Handler) http.Handler {
 		// Error and pages through Tower's sentinel. The handler's own log line
 		// still records the cause. A request that waited abandonedMaxDuration or
 		// longer keeps Error: a client giving up on a hung server (the daemon's
-		// 30 s timeout during a pool exhaustion, JAKE-591) is an outage.
+		// 30 s timeout during a pool exhaustion, JAKE-591) is an outage. A
+		// database call that failed with a genuine error is an outage too, even
+		// while the client left: the cancellation did not cause it.
 		abandoned := status >= 500 && duration < abandonedMaxDuration &&
-			errors.Is(r.Context().Err(), context.Canceled)
+			errors.Is(r.Context().Err(), context.Canceled) &&
+			!querycancel.SawRealError(r.Context())
 		if abandoned {
 			attrs = append(attrs, "client_canceled", true)
 		}
