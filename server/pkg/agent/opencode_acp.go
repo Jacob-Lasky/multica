@@ -558,6 +558,20 @@ func (b *opencodeBackend) executeACP(ctx context.Context, execPath, prompt strin
 				result("failed", "opencode session/new returned no session ID", "", false)
 				return
 			}
+			// Set the task title before the first prompt so OpenCode does
+			// not dispatch a separate title-generation request.
+			if usesV2 && opts.ThreadName != "" {
+				titleJSON, _ := json.Marshal(map[string]string{"title": opts.ThreadName})
+				titleCtx, stop := context.WithTimeout(runCtx, 5*time.Second)
+				titleCmd := b.cfg.commandAt(execPath).exec(titleCtx, "api", "PATCH", "/api/session/"+sessionID, "--data", string(titleJSON))
+				titleCmd.Dir, titleCmd.Env = cwd, env
+				hideAgentWindow(titleCmd)
+				_, titleErr := combinedOutputOwned(titleCmd, b.cfg.Logger)
+				stop()
+				if titleErr != nil {
+					b.cfg.Logger.Warn("opencode: could not set session title", "session", sessionID, "error", titleErr)
+				}
+			}
 			sessionResult = created
 		}
 		c.sessionID = sessionID
